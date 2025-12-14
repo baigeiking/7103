@@ -1,0 +1,95 @@
+
+
+===== Page 1 / 15 =====
+
+结构化知识库数据预处理流程原始数据层
+PPT处理1.分⻚提取2.LLM概括3.⽣成总结试卷处理1.题⽬拆分2.LLM解答电⼦书处理1.章节解析2.LLM标注3.⽣成总结PPT⽂件(.pptx)试卷⽂件(.pdf)电⼦书(.pdf/epub/txt)RAG系统技术⽅案报告 系统介绍 本系统是⼀个基于RAG（检索增强⽣成）技术的智能课程问答系统，⾯向课程学习提供智能化的知识服务。系统主要功能包括：1. 问答功能：⽤户输⼊⼀个问题，系统基于课程资料（PPT、试卷、电⼦书）进⾏检索并⽣成准确的解答2. 出题功能：⽤户可以指定某个知识点或选择随机模式，让系统⽣成相关题⽬并提供详细解答，辅助学习与复习3. 知识点讲解：⽤户输⼊⼀个知识点，系统检索相关教学内容进⾏深⼊讲解，包括定义、原理、应⽤等多维度内容系统通过LLM和向量检索两种技术路线，实现对课程知识库的智能访问和理解，为学⽣提供个性化的学习辅助服务。⼀、⽅案概述 本报告包含两个核⼼RAG检索⽅案和⼀个前置的数据预处理流程：1. ⽅案⼀：基于LLM的RAG Agent：所有检索和筛选步骤都通过LLM智能判断，充分发挥LLM的理解和推理能⼒2. ⽅案⼆：传统RAG⽅案：基于向量数据库的语义检索⽅案，检索速度快，结果稳定3. 数据预处理流程：将PPT、试卷、电⼦书等原始材料转化为结构化JSON知识库，为两种⽅案提供统⼀的数据基础1.1 整体系统流程图 
+
+
+===== Page 2 / 15 =====
+
+⽅案⼆：传统RAG⽅案⼀：基于LLM的RAG Agent基于向量相似度1.向量化预处理2.构建向量数据库3.语义搜索基于LLM的RAG Agent1.LLM判断选择路径2.LLM判断筛选3.递归获取⽂件4.LLM判断召回5.LLM判断精炼6.Top-K选择JSON⽂件{index, raw, tag, infor}Summary⽂件章节/全书级摘要
+LLM答案⽣成⽤户答案⼆、数据预处理流程 2.1 概述 本流程将原始PPT与历年试卷转化为结构化JSON⽂件，⽣成字段包含 index、raw、tag、infor，并在PPT章节级别产出 summary.txt，⽤于后续RAG检索与⽣成。2.2 数据库预处理流程图 
+
+
+===== Page 3 / 15 =====
+
+电⼦书处理流程试卷处理流程PPT处理流程电⼦书(pdf/epub/txt)章节解析与分段⽣成初始JSONLLM⽣成标签⽣成tag和infor章节总结全书总结试卷⽂件(.pdf)OCR/⽂本提取题⽬拆分与分类(transformer/embedding等)⽣成初始JSONLLM⽣成解答⽣成tag和inforPPT⽂件(.pptx)分⻚提取内容⽣成初始JSON{index, raw, tag, infor}LLM处理⽣成tag和infor章节级总结⽣成summary.txt开始
+结构化知识库JSON⽂件Summary⽂件2.3 PPT处理流程 2.3.1 PPT分⻚与多模态内容提取 提取每⻚的⽂本/图⽚/图表/形状等内容。
+
+
+===== Page 4 / 15 =====
+
+伪代码:
+2.3.2 单⻚内容概括与详解 伪代码:def process_ppt(ppt_path: str, output_dir: str) -> str:    presentation = Presentation(ppt_path)    chapter_name = os.path.basename(ppt_path).replace('.pptx', '')    chapter_dir = os.path.join(output_dir, chapter_name)    os.makedirs(chapter_dir, exist_ok=True)    for i, slide in enumerate(presentation.slides):        raw_content = extract_multimodal_content(slide)  # ⽂本/图⽚/图表/形状        page_data = {            "index": i + 1,            "raw": raw_content,            "tag": "",            "infor": ""        }        with open(os.path.join(chapter_dir, f"ppt第{i+1}⻚.json"), 'w', encoding='utf-8') as f:            json.dump(page_data, f, ensure_ascii=False, indent=2)    return chapter_dir
+def process_ppt_page(page_json_path: str) -> None:    with open(page_json_path, 'r', encoding='utf-8') as f:        page_data = json.load(f)    prompt = f"""请分析以下PPT⻚⾯内容：{page_data['raw']}请完成：1. ⽣成3-8个中⽂关键词标签（tag），⽤逗号分隔；2. 提供300-600字的详细内容解释（infor），要求结构清晰、要点完整；3. 若存在公式/图表，请在infor中以⽂字⽅式解释。返回JSON：{{  "tag": "关键词1, 关键词2, ...",  "infor": "详细解释内容"}}"""    response = call_llm(prompt)    llm_json = json.loads(response)    page_data.update({        "tag": llm_json.get("tag", ""),        "infor": llm_json.get("infor", "")    })
+
+
+===== Page 5 / 15 =====
+
+Prompt:
+2.3.3 PPT整体总结 Prompt:
+2.4 历年试卷处理流程 2.4.1 试卷拆分⼩题与初步分类 拆分试卷为单个题⽬，按主题分类（如transformer、embedding等）。伪代码:    with open(page_json_path, 'w', encoding='utf-8') as f:        json.dump(page_data, f, ensure_ascii=False, indent=2)请分析以下PPT⻚⾯内容：{raw_content}请完成：1. ⽣成3-8个中⽂关键词标签（tag），⽤逗号分隔；2. 提供300-600字的详细内容解释（infor），要求结构清晰、要点完整；3. 若存在公式/图表，请在infor中以⽂字⽅式解释。返回JSON：{  "tag": "关键词1, 关键词2, ...",  "infor": "详细解释内容"}
+以下为该章节所有⻚⾯的核⼼标签（tag）与关键句：{all_pages_brief}请⽣成该章节的总结，包含：- 核⼼主题（1段）；- 关键知识点（3-6条要点，使⽤条⽬列出）；- 易混概念与辨析（可选，1-2条）；- 学习建议（可选，1-2条）。输出为纯⽂本，不要JSON。
+def process_exam(exam_path: str, output_dir: str) -> None:    exam_text = read_exam_text(exam_path)  # OCR/解析得到纯⽂本    questions = split_questions(exam_text)  # 返回[{'index':1,'raw':...}, ...]    classified = classify_questions_by_topic(questions)  # {topic: [q,...]}    for topic, q_list in classified.items():        topic_dir = os.path.join(output_dir, topic)
+
+
+===== Page 6 / 15 =====
+
+2.4.2 ⼩题内容概括与解答 Prompt:
+2.5 电⼦书处理流程 2.5.1 电⼦书解析与分段 解析PDF/EPUB/TXT，按章节切分，每段⽣成JSON⽂件（token限制800）。2.5.2 分段标签与详解 Prompt:        os.makedirs(topic_dir, exist_ok=True)        for i, q in enumerate(q_list):            q_json = {                "index": i + 1,                "raw": q["raw"],                "tag": "",                "infor": ""            }            file_name = f"{topic}有关的第{i+1}题.json"            with open(os.path.join(topic_dir, file_name), 'w', encoding='utf-8') as f:                json.dump(q_json, f, ensure_ascii=False, indent=2)
+请阅读下⾯这道试题原⽂：{question_raw}请输出：1) 3-8个知识点标签（tag），⽤逗号分隔；2) 详细解答与解析（infor），分步骤说明，必要时给出公式与理由；3) 若题⽬含多问，请分别作答。返回JSON：{  "tag": "标签1, 标签2, ...",  "infor": "详细解答与解析"}
+
+
+===== Page 7 / 15 =====
+
+2.5.3 章节总结与全书总结 ⽣成章节级summary.txt和全书级book_summary.txt。2.6 ⽬标⽬录结构 请分析以下电⼦书分段内容：{segment_raw}请完成：1. 输出3-8个中⽂关键词标签（tag），⽤逗号分隔；2. 提供200-500字的详细说明（infor），突出定义、结论、要点；3. 若涉及公式/图表/算法步骤，请以⽂字化⽅式解释其含义与应⽤。返回JSON：{  "tag": "关键词1, 关键词2, ...",  "infor": "详细说明"}
+data minning课程/├── PPT资源/│   ├── ppt第⼀章/│   │   ├── ppt第⼀⻚.json│   │   ├── ppt第⼆⻚.json│   │   ├── ...│   │   └── summary.txt│   ├── ppt第⼆章/│   │   ├── ppt第⼀⻚.json│   │   ├── ...│   │   └── summary.txt│   └── ...├── 历年试卷/│   ├── transformer/│   │   ├── transformer有关的第⼀题.json│   │   ├── transformer有关的第⼆题.json│   │   ├── ...│   ├── embedding/│   │   ├── embedding有关的第⼀题.json│   │   ├── ...│   └── ...├── 电⼦书/│   └── 书名A/│       ├── 第1章_导论/│       │   ├── page001.json│       │   ├── page002.json│       │   └── summary.txt│       ├── 第2章_基础概念/│       │   └── ...│       └── book_summary.txt└── ...
+
+
+===== Page 8 / 15 =====
+
+⽤户任务描述{task_description}步骤1：资料途径选择【LLM判断】选择数据源→ ppt/试卷/电⼦书步骤2：获取⽂件列表遍历选定资料路径步骤3：⽂件夹筛选读取summary.txt【LLM判断】相关性步骤4：递归获取⽂件路径收集所有JSON⽂件2.7 说明 PPT⻚⾯与试题JSON统⼀结构：index、raw、tag、inforPPT章节级产出summary.txt作为章节级摘要电⼦书分段粒度：建议按token或句段切分，保证召回质量与上下⽂完整性所有Prompt与伪代码均可直接接⼊实际的LLM与OCR/解析组件实施三、⽅案⼀：基于LLM的RAG Agent 3.1 概述 本⽅案是基于LLM的RAG Agent⽅案。不同于传统基于向量相似度的检索⽅式，本⽅案所有检索和筛选步骤都通过LLM进⾏智能判断，包括资料途径选择、⽂件夹筛选、标签召回、⼆次精炼等全部环节，充分发挥LLM的理解和推理能⼒。3.2 RAG Agent流程图 
+
+
+===== Page 9 / 15 =====
+
+步骤5：分组标签召回批次读取tag字段【LLM判断】⽣成精确标签返回top_n相关⽂件步骤6：⼆次精炼召回【LLM判断】基于标签筛选返回top_k⽂件步骤7：Top-K选择选择最终k个⽂件返回最终⽂件列表3.3 步骤详解 3.3.1 资料途径选择 Prompt:3.3.2 ⽂件夹筛选 Prompt:
+3.3.3 分组标签召回 你现在有三个资料获取途径，分别是ppt、试卷、电⼦书，⽂件夹的⽅式分别是{folder}。你现在的任务是{tasks}，请你返回你要访问的资料途径，返回格式为{format}。
+请分析以下⽂件夹内容：{folder_summary}根据ppt⽂件夹中的summary判断是否与任务相关，根据试题⽂件夹分类名称判断是否与任务相关。任务描述：{task_description}请返回是否保留该⽂件夹（True/False）以及理由。
+
+
+===== Page 10 / 15 =====
+
+基于tag字段进⾏召回，避免处理⼤量内容数据。伪代码:def generate_file_tags(files, batch_size=10):    all_tags = {}        # 分组处理    for i in range(0, len(files), batch_size):        batch = files[i:i+batch_size]        batch_data = []                for file_path in batch:            if file_path.endswith('.json'):                # 读取JSON⽂件，提取tag字段                with open(file_path, 'r', encoding='utf-8') as f:                    data = json.load(f)                    batch_data.append({                        'file_path': file_path,                        'tag': data.get('tag', ''),                        'content_preview': data.get('raw', '')[:200]  # 预览前200字符                    })                prompt = f"""以下是多个JSON⽂件的标签信息和内容预览：{batch_data}请根据这些信息，为每个⽂件⽣成更精确的检索标签。返回格式：每个⽂件的标签⽤逗号分隔，不同⽂件⽤分号分隔"""                response = call_llm(prompt)        tags = parse_tags_response(response)                for j, file_info in enumerate(batch_data):            all_tags[file_info['file_path']] = tags[j]        return all_tagsdef retrieve_by_tags(task_description, file_tags, top_n=20):    # 构建⽂件信息列表，包含路径和标签    file_info_list = []    for file_path, tags in file_tags.items():        file_info_list.append(f"⽂件: {os.path.basename(file_path)}, 标签: {tags}")        prompt = f"""任务描述：{task_description}以下是多个⽂件的标签信息：{file_info_list}请根据任务相关性，返回最相关的⽂件路径列表。返回格式：['⽂件路径1', '⽂件路径2', ...]"""        response = call_llm(prompt)
+
+
+===== Page 11 / 15 =====
+
+3.3.4 ⼆次精炼召回 对初步召回的⽂件基于标签进⾏精炼筛选。伪代码:
+3.4 完整流程 1. 选择资料途径2. 获取⽂件列表3. ⽂件夹筛选4. 递归获取所有⽂件5. 标签⽣成和召回6. ⼆次精炼7. Top-K选择3.5 更新后的注意事项 1. JSON⽂件处理：需要正确处理JSON格式，主要使⽤tag字段2. ⽂件夹结构识别：⾃动识别ppt章节⽂件夹和试题分类⽂件夹3. summary.txt⽂件读取：⽤于⽂件夹级别的筛选    return parse_file_paths(response)[:top_n]
+def refine_retrieval(task_description, retrieved_files, top_k=10):    file_tags_info = []        for file_path in retrieved_files:        if file_path.endswith('.json'):            with open(file_path, 'r', encoding='utf-8') as f:                data = json.load(f)                # 只使⽤tag字段进⾏精炼，避免raw和infor内容过多                tag_info = data.get('tag', '')                file_tags_info.append({                    'file_path': file_path,                    'tags': tag_info                })        prompt = f"""任务描述：{task_description}以下是初步筛选的⽂件标签信息：{file_tags_info}请基于标签信息进⾏精炼筛选，返回最相关的⽂件路径列表。注意：只根据标签信息判断，不考虑详细内容。"""        response = call_llm(prompt)    return parse_file_paths(response)[:top_k]
+
+
+===== Page 12 / 15 =====
+
+查询阶段（每次查询）⽤户查询{user_query}查询向量化使⽤嵌⼊模型向量相似度搜索Top-K检索检索结果{retrieved_documents}LLM⽣成答案基于检索内容返回答案预处理阶段（⼀次性）读取JSON⽂件提取tag字段⽂本向量化使⽤嵌⼊模型构建向量数据库(ChromaDB/FAISS等)4. 标签优先策略：所有召回步骤都基于tag字段，避免处理⼤量内容数据5. 路径解析：需要实现parse_file_paths函数来解析LLM返回的⽂件路径四、⽅案⼆：传统RAG⽅案 4.1 概述 本⽅案采⽤传统的检索增强⽣成⽅法，基于向量数据库和语义搜索技术，针对预处理好的JSON⽂件结构进⾏优化。4.2 传统RAG流程图 
+4.3 核⼼步骤 4.3.1 数据预处理和向量化 使⽤tag字段作为向量化内容，构建向量数据库。伪代码:def preprocess_and_vectorize(base_path):    """预处理所有⽂件并构建向量数据库"""    all_documents = []        # 遍历所有⽂件夹    for root, dirs, files in os.walk(base_path):        for file in files:            if file.endswith('.json'):                file_path = os.path.join(root, file)                with open(file_path, 'r', encoding='utf-8') as f:                    data = json.load(f)                                        # 使⽤tag字段作为向量化内容                    content = data.get('tag', '')                    if not content:                        content = data.get('raw', '')[:200]  # 备⽤⽅案                                        document = {                        'id': file_path,                        'content': content,                        'metadata': {
+
+
+===== Page 13 / 15 =====
+
+4.3.2 查询处理 向量化⽤户查询，在向量数据库中进⾏语义搜索。伪代码:
+4.3.3 答案⽣成 Prompt:                            'file_type': 'ppt' if 'ppt' in root else 'exam',                            'folder': os.path.basename(root),                            'raw_content': data.get('raw', ''),                            'detailed_info': data.get('infor', '')                        }                    }                    all_documents.append(document)        # 向量化并存储到向量数据库    vector_store = create_vector_store(all_documents)    return vector_store
+def process_query(query, vector_store, top_k=5):    """处理⽤户查询并检索相关⽂档"""        # 向量化查询    query_vector = embed_text(query)        # 语义搜索    results = vector_store.similarity_search(query_vector, k=top_k)        # 提取相关⽂档内容    retrieved_docs = []    for result in results:        doc = {            'file_path': result['id'],            'content': result['content'],            'metadata': result['metadata'],            'similarity_score': result['score']        }        retrieved_docs.append(doc)        return retrieved_docs
+
+
+===== Page 14 / 15 =====
+
+特性传统RAG基于LLM的RAG Agent检索⽅式向量相似度搜索LLM智能筛选实时性需要预构建索引实时处理灵活性相对固定⾼度灵活计算成本检索阶段低成本多轮LLM调⽤准确性依赖嵌⼊模型质量依赖LLM判断能⼒4.4 技术组件 向量数据库选择：ChromaDB、Pinecone、FAISS嵌⼊模型：text-embedding-ada-002、Sentence-BERT、⾃定义模型4.5 优势特点 1. 成熟稳定：基于经过验证的向量搜索技术2. ⾼效检索：快速的语义相似度匹配3. 可扩展性：容易处理⼤量⽂档4. ⼀致性：相同的查询返回相同的结果4.6 注意事项 1. 预处理成本：需要预先构建向量数据库2. 存储需求：向量数据库需要额外存储空间3. 更新机制：新增⽂档时需要重新向量化4. 模型选择：嵌⼊模型的质量直接影响检索效果五、⽅案对⽐ 
+六、总结 本系统包含两个核⼼RAG检索⽅案和⼀个前置的数据预处理流程：1. 数据库预处理流程：将原始资源转化为结构化JSON知识库，统⼀使⽤ index、raw、tag、infor 四个字段，并⽣成各级summary.txt2. 基于LLM的RAG Agent：通过LLM进⾏多轮智能判断（资料选择、⽂件夹筛选、标签召回、⼆次精炼），充基于以下检索到的相关信息：{retrieved_information}请回答⽤户的问题：{user_query}要求：1. 准确基于检索到的信息进⾏回答2. 如果信息不⾜，请明确说明3. 保持回答的专业性和准确性
+
+
+===== Page 15 / 15 =====
+
+分发挥LLM的理解推理能⼒3. 传统RAG⽅案：基于向量数据库的语义搜索，检索速度快，结果稳定两个⽅案可协同使⽤，也可单独采⽤。所有⽅案均基于统⼀的JSON⽂件结构，确保数据⼀致性和复⽤性。 
